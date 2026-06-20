@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Narrative Engine - Payload Compiler</title>
+    <style>
+        :root {
+            --bg-primary: #121214;
+            --bg-secondary: #1a1a1e;
+            --border-color: #2a2a32;
+            --text-main: #e4e4e7;
+            --text-muted: #a1a1aa;
+            --accent: #2563eb;
+            --accent-hover: #3b82f6;
+            --danger: #dc2626;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        header {
+            grid-column: 1 / -1;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        h1 { margin: 0 0 0.5rem 0; font-size: 1.75rem; font-weight: 600; }
+        p { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+
+        .panel {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        h2 { margin: 0; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+
+        .node-group {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .xml-node {
+            display: grid;
+            grid-template-columns: 1fr 2fr auto;
+            gap: 0.5rem;
+            align-items: start;
+            background: rgba(0,0,0,0.2);
+            padding: 0.75rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        input, textarea {
+            background-color: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            resize: vertical;
+        }
+
+        input:focus, textarea:focus {
+            outline: 1px solid var(--accent);
+        }
+
+        button {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: background-color 0.1s ease;
+        }
+
+        button:hover { background-color: var(--accent-hover); }
+
+        button.btn-danger {
+            background-color: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+        }
+        button.btn-danger:hover {
+            background-color: var(--danger);
+            color: white;
+            border-color: var(--danger);
+        }
+
+        .btn-small { padding: 0.25rem 0.5rem; }
+
+        .output-wrapper {
+            width: 100%;
+        }
+
+        textarea.output-preview {
+            height: 400px;
+            color: #34d399;
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .xml-node textarea {
+            height: 200px;
+        }
+    </style>
+</head>
+<body>
+
+<button
+    class="btn-danger"
+    onclick="toggleMainPanel()">
+    Hide Default Sections
+</button>
+
+<div class="actions-row">
+    <button
+        type="button"
+        class="btn-danger"
+        onclick="deleteMainPanel()">
+        Delete Default Sections
+    </button>
+</div>
+<div class="container">
+    <header>
+        <h1>XML Prompt Builder</h1>
+        <p>Isolate your system invariants from runtime variables to optimize LLM attention.</p>
+    </header>
+
+    <div class="panel" id="main-panel">
+        <div>
+            <div class="section-header">
+                <h2>1. Worldbuilding Codex (Invariants)</h2>
+                <button type="button" class="btn-small" onclick="addNode('codex-container')">+ Add Module</button>
+            </div>
+            <div id="codex-container" class="node-group">
+                <div class="xml-node">
+                    <input type="text" placeholder="tag_name (e.g., magic_law)" value="magic_system_law_1">
+                    <textarea placeholder="Content or rules..." rows="6">Magic requires a physical, consumable catalyst. Energy cannot be generated ex nihilo.</textarea>
+                    <button type="button" class="btn-danger btn-small" onclick="this.parentElement.remove(); updatePreview();">X</button>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-header">
+                <h2>2. Narrative State (Variables)</h2>
+                <button type="button" class="btn-small" onclick="addNode('state-container')">+ Add State Vector</button>
+            </div>
+            <div id="state-container" class="node-group">
+                <div class="xml-node">
+                    <input type="text" placeholder="tag_name" value="established_history">
+                    <textarea placeholder="Content..." rows="6">- Chapter 1: Elian found a degraded catalyst cache.&#10;- Chapter 2: Bartered half for passage.</textarea>
+                    <button type="button" class="btn-danger btn-small" onclick="this.parentElement.remove(); updatePreview();">X</button>
+                </div>
+                <div class="xml-node">
+                    <input type="text" placeholder="tag_name" value="active_constraints">
+                    <textarea placeholder="Content..." rows="6">- POV: Elian.&#10;- Objective: Reach settlement before nightfall.&#10;- Tone: Tense, logistical.</textarea>
+                    <button type="button" class="btn-danger btn-small" onclick="this.parentElement.remove(); updatePreview();">X</button>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-header">
+                <h2>3. Current Instruction (Runtime)</h2>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <input type="text" id="instruction-tag" value="current_instruction" style="width: 50%;">
+                <textarea id="instruction-content" placeholder="Enter explicit generation instruction..." rows="6">Generate three distinct structural options for an obstacle Elian encounters on the road. The obstacle must directly leverage the resource scarcity of the Shattered Coast and force a tactical decision regarding his remaining catalyst supply.</textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- More Sections -->
+    <div id="sections-container"></div>
+
+    <div class="actions-row">
+        <button onclick="addSection()">
+            + Add Section
+        </button>
+    </div>
+
+    <div class="actions-row2">
+    <button
+        type="button"
+        style="width:100%;"
+        onclick="updatePreview()">
+        Recompile Output
+    </button>
+</div>
+
+    <div class="output-wrapper panel">
+        <div class="section-header">
+            <h2>Compiled Pipeline Output</h2>
+        </div>
+        <textarea id="output" class="output-preview" readonly></textarea>
+        <div class="actions-row">
+            <button type="button" style="flex: 1;" onclick="copyToClipboard()">Copy Payload</button>
+            <button type="button" style="flex: 1; background-color: var(--bg-primary); border: 1px solid var(--border-color);" onclick="downloadPayload()">Download State File</button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    function addNode(containerId) {
+        const TEXT_AREA_ROW_SIZE=6;
+        const container = document.getElementById(containerId);
+        const div = document.createElement('div');
+        div.className = 'xml-node';
+        div.innerHTML = `
+            <input type="text" placeholder="tag_name" oninput="updatePreview()">
+            <textarea placeholder="Content..." rows="${TEXT_AREA_ROW_SIZE}" oninput="updatePreview()"></textarea>
+            <button type="button" class="btn-danger btn-small" onclick="this.parentElement.remove(); updatePreview();">X</button>
+        `;
+        container.appendChild(div);
+        
+        // Add live event listeners to new nodes
+        div.querySelector('input').addEventListener('input', updatePreview);
+        div.querySelector('textarea').addEventListener('input', updatePreview);
+        
+        updatePreview();
+    }
+
+    function compileXML() {
+        let xml = `<xml>\n<system_instructions>\nYou are a narrative architecture engine. Your task is to generate narrative options based strictly on the provided Worldbuilding Codex and Narrative State. Do not introduce elements that contradict the Codex.\n</system_instructions>\n\n`;
+
+        // Compile Codex Invariants
+        const codex = document.getElementById('codex-container');
+
+if (codex) {
+    xml += `<worldbuilding_codex>\n`;
+
+    codex.querySelectorAll('.xml-node').forEach(node => {
+        const tag = node.children[0].value.trim() || 'module';
+        const val = node.children[1].value.trim();
+
+        xml += `  <${tag}>\n    ${val.replace(/\n/g, '\n    ')}\n  </${tag}>\n`;
+    });
+
+    xml += `</worldbuilding_codex>\n\n`;
+}
+
+    const state = document.getElementById('state-container');
+        // Compile Narrative State Variables
+        if (state) {
+    xml += `<narrative_state>\n`;
+
+    codex.querySelectorAll('.xml-node').forEach(node => {
+        const tag = node.children[0].value.trim() || 'module';
+        const val = node.children[1].value.trim();
+
+        xml += `  <${tag}>\n    ${val.replace(/\n/g, '\n    ')}\n  </${tag}>\n`;
+    });
+
+    xml += `</narrative_state>\n\n`;
+}
+
+        //
+
+        // Compile Runtime Instruction
+        const instructionTag =
+    document.getElementById('instruction-tag');
+
+const instructionContent =
+    document.getElementById('instruction-content');
+
+if (instructionTag && instructionContent) {
+
+    const tag =
+        instructionTag.value.trim() || 'instruction';
+
+    const value =
+        instructionContent.value.trim();
+
+    xml += `<${tag}>\n${value}\n</${tag}>\n`;
+}
+        
+        xml += `</xml>`;
+        return xml;
+    }
+
+    function updatePreview() {
+        document.getElementById('output').value = compileXML();
+    }
+
+    function copyToClipboard() {
+        const output = document.getElementById('output');
+        output.select();
+        document.execCommand('copy');
+    }
+
+    function downloadPayload() {
+        const text = compileXML();
+        const blob = new Blob([text], { type: 'text/xml' });
+        const anchor = document.createElement('a');
+        anchor.download = "narrative_payload.xml";
+        anchor.href = window.URL.createObjectURL(blob);
+        anchor.dataset.downloadurl = ['text/xml', anchor.download, anchor.href].join(':');
+        anchor.click();
+    }
+
+    function addSection(title = "New Section") {
+
+    const section = document.createElement('div');
+
+    section.className = "dynamic-section";
+
+    section.innerHTML = `
+        <div class="section-header">
+            <input
+                class="section-title"
+                value="${title}"
+                oninput="updatePreview()"
+            >
+
+            <div>
+                <button onclick="addRow(this)">
+                    + Row
+                </button>
+
+                <button
+                    class="btn-danger"
+                    onclick="this.closest('.dynamic-section').remove(); updatePreview();">
+                    Delete
+                </button>
+            </div>
+        </div>
+
+        <div class="node-group">
+        </div>
+    `;
+
+    document
+        .getElementById("sections-container")
+        .appendChild(section);
+
+    updatePreview();
+}
+
+function addRow(button) {
+
+    const group =
+        button
+        .closest('.dynamic-section')
+        .querySelector('.node-group');
+
+    const row = document.createElement('div');
+
+    row.className = "xml-node";
+
+    row.innerHTML = `
+        <input
+            placeholder="tag_name"
+            oninput="updatePreview()"
+        >
+
+        <textarea
+            rows="4"
+            placeholder="Content..."
+            oninput="updatePreview()"
+        ></textarea>
+
+        <button
+            class="btn-danger"
+            onclick="this.parentElement.remove(); updatePreview();">
+            X
+        </button>
+    `;
+
+    group.appendChild(row);
+
+    updatePreview();
+}
+
+function deleteMainPanel() {
+
+    const panel = document.getElementById('main-panel');
+
+    if (!panel) return;
+
+    if (confirm('Delete the default Codex, State, and Instruction sections?')) {
+        panel.remove();
+        updatePreview();
+    }
+}
+
+function toggleMainPanel() {
+
+    const panel =
+        document.getElementById('main-panel');
+
+    panel.style.display =
+        panel.style.display === 'none'
+        ? 'flex'
+        : 'none';
+}
+
+    // Attach base event listeners for live updates
+    document
+        .getElementById('instruction-tag')
+        .addEventListener('input', updatePreview);
+    document
+        .getElementById('instruction-content')
+        .addEventListener('input', updatePreview);
+    document
+        .querySelectorAll('.xml-node input, .xml-node textarea')
+        .forEach(el => {
+            el.addEventListener('input', updatePreview);
+        });
+    document
+        .getElementById("sections-container")
+        .appendChild(section);
+    document
+        .querySelectorAll('.dynamic-section')
+        .forEach(section => {
+
+        const sectionName =
+            section
+                .querySelector('.section-title')
+                .value
+                .trim();
+
+        xml += `<${sectionName}>\n`;
+
+        section
+            .querySelectorAll('.xml-node')
+            .forEach(node => {
+            
+                const tag =
+                    node.children[0].value.trim();
+            
+                const val =
+                    node.children[1].value.trim();
+            
+                xml += `
+                    <${tag}>
+                    ${val}
+                </${tag}>
+            `;
+            });
+
+            xml += `</${sectionName}>\n\n`;
+    });
+
+    // Run initial compilation on load
+    updatePreview();
+</script>
+
+</body>
+</html>
